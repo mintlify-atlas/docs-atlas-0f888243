@@ -1,0 +1,118 @@
+---
+title: "Create and manage custom Scriptisto templates"
+description: "Import, edit, list, and remove custom templates using the scriptisto template subcommand to tailor your scripting workflow efficiently."
+---
+
+Scriptisto supports custom templates that you create and manage alongside the built-in ones. Custom templates are stored in your user config directory at `~/.config/scriptisto/templates/`. When you run `scriptisto new`, Scriptisto merges built-in and custom templates into a single list — custom templates with the same name as a built-in override it, giving you a way to personalize any starting point.
+
+## Creating and using a custom template
+
+<Steps>
+  <Step title="Start from an existing template">
+    Generate a starter file from any built-in template and save it locally:
+
+    ```bash
+    scriptisto new rust | tee my-template.rs
+    ```
+  </Step>
+  <Step title="Edit it to your needs">
+    Open `my-template.rs` in your editor and modify the build config, dependencies, or boilerplate to match your typical project setup. For example, you might change the default dependencies in `Cargo.toml`, add environment variable handling, or switch the build flags.
+  </Step>
+  <Step title="Import the template">
+    Import the file as a custom template. The template name is derived from the filename, with the extension stripped:
+
+    ```bash
+    scriptisto template import my-template.rs
+    ```
+
+    This copies `my-template.rs` into `~/.config/scriptisto/templates/` under the name `my-template`.
+  </Step>
+  <Step title="Use the new template">
+    Generate a new script from your custom template just like any built-in:
+
+    ```bash
+    scriptisto new my-template | tee new-script.rs
+    chmod +x new-script.rs
+    ./new-script.rs
+    ```
+  </Step>
+</Steps>
+
+## Template subcommand reference
+
+All template management is done through the `scriptisto template` subcommand.
+
+### List templates
+
+```bash
+scriptisto template ls
+# or
+scriptisto template list
+```
+
+Prints a table of all templates — both built-in and custom — with columns for the template name, whether it is a custom override, and its file extension.
+
+### Import a template
+
+```bash
+scriptisto template import <file>
+```
+
+Copies `<file>` into the custom templates directory. The template name is the filename without the extension. If a custom template with the same name already exists under a different extension, the old file is removed automatically.
+
+**Example:**
+
+```bash
+scriptisto template import ~/my-templates/go-grpc.go
+# Template name: go-grpc
+```
+
+### Edit a template
+
+```bash
+scriptisto template edit <name>
+```
+
+Opens the template in your `$EDITOR`. Both built-in and custom templates can be edited this way. Saving the file writes a custom copy into `~/.config/scriptisto/templates/`, which then overrides the built-in for that name.
+
+**Example:**
+
+```bash
+scriptisto template edit rust
+```
+
+### Remove a template
+
+```bash
+scriptisto template rm <name>
+# or
+scriptisto template remove <name>
+# or
+scriptisto template delete <name>
+```
+
+Removes a custom template. If the template name matches a built-in, the custom version is deleted and the built-in becomes active again.
+
+<Note>
+  Built-in templates cannot be permanently deleted. If you run `scriptisto template rm` on a custom template that overrides a built-in (for example, a custom `rust` template), the custom file is removed and the built-in `rust` template is restored. Running `rm` on a name that has no custom override and is purely built-in will print an error and exit.
+</Note>
+
+## Overriding a built-in template
+
+You can replace any built-in template with your own version by importing or editing a template with the same name. The following example replaces the built-in `rust` template with a version that uses `tokio` by default:
+
+```bash
+# Generate the built-in rust template as a starting point
+scriptisto new rust | tee rust.rs
+
+# Edit rust.rs to add tokio and async main, then import it
+scriptisto template import rust.rs
+```
+
+After import, `scriptisto new rust` will produce your custom version. The built-in is not modified — it is only shadowed. To restore it, run:
+
+```bash
+scriptisto template rm rust
+```
+
+Custom templates are stored in `~/.config/scriptisto/templates/`. You can inspect or back up this directory directly to manage your templates outside of the CLI.

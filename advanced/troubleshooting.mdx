@@ -1,0 +1,191 @@
+---
+title: "Troubleshooting common Scriptisto issues"
+description: "Fix common Scriptisto problems: silent build failures, stale cache, Docker issues, permission errors, and PATH problems — with specific diagnostic commands."
+---
+
+Most Scriptisto problems fall into one of three categories: build failures, Docker configuration issues, or runtime errors. The sections below address the most common cases. A good first step for any unexpected behavior is to enable build logs and debug output — both are covered at the end of this page.
+
+## Build issues
+
+<AccordionGroup>
+  <Accordion title="Build fails silently — no output">
+    By default, Scriptisto captures all build output (stdout and stderr from `build_cmd`) and suppresses it. If the build fails you will only see a top-level error message, not the underlying compiler output.
+
+    Set `SCRIPTISTO_BUILD_LOGS=1` to stream build output to your terminal:
+
+    ```bash
+    SCRIPTISTO_BUILD_LOGS=1 ./script.rs
+    ```
+
+    Combine this with `SCRIPTISTO_BUILD=source` to force a rebuild so you can see the output even if the cache appears valid:
+
+    ```bash
+    SCRIPTISTO_BUILD=source SCRIPTISTO_BUILD_LOGS=1 ./script.rs
+    ```
+  </Accordion>
+
+  <Accordion title="Script doesn't rebuild after changes">
+    Scriptisto compares the modification time of the script file against the `scriptisto.metadata` sentinel in the cache. If you are editing a copy of the script (for example, one synced by an IDE or a symlink chain) the original file's mtime may not change.
+
+    Verify you are editing the exact file you are running:
+
+    ```bash
+    ls -la ./script.rs
+    ```
+
+    If the modification time looks wrong, force a source rebuild explicitly:
+
+    ```bash
+    SCRIPTISTO_BUILD=source ./script.rs
+    ```
+
+    This bypasses the modification-time check entirely and always recompiles.
+  </Accordion>
+
+  <Accordion title="build_once_cmd not re-running">
+    `build_once_cmd` is designed to run only once per cache entry — for example, to install system dependencies or perform a one-time setup step. It runs on the first build and is then skipped on all subsequent builds, even when the script changes.
+
+    To force `build_once_cmd` to run again, use `SCRIPTISTO_BUILD=full`:
+
+    ```bash
+    SCRIPTISTO_BUILD=full ./script.rs
+    ```
+
+    `full` mode re-runs `build_once_cmd`, rebuilds the Docker image with `--no-cache` (if applicable), and recompiles the script.
+  </Accordion>
+
+  <Accordion title="Wrong working directory during build">
+    For non-Docker builds, Scriptisto runs `build_cmd` from the cache directory by default, not from the directory containing the script. Build tools like `cargo` expect to be invoked from the project root and will fail if run from elsewhere.
+
+    Set `build_in_script_dir: true` in your `BuildSpec` to run the build command from the script's directory instead:
+
+    ```yaml
+    # scriptisto-begin
+    script_src: script.rs
+    build_cmd: cargo build --release && cp target/release/script ./script
+    build_in_script_dir: true
+    # scriptisto-end
+    ```
+
+    <Note>
+    `build_in_script_dir` applies only to non-Docker builds. Docker builds always run inside the container.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+## Docker issues
+
+<AccordionGroup>
+  <Accordion title="Docker build takes very long on the first run">
+    The first build for a Docker-based script must pull the base image and run all Dockerfile instructions. This can take several minutes depending on your network speed and the size of the image.
+
+    Subsequent builds reuse the cached Docker image and are significantly faster. If the build still seems slow after the first run, consider adding package manager cache mounts via `extra_args` in your `DockerBuild` config:
+
+    ```yaml
+    docker_build:
+      dockerfile: |
+        FROM rust:latest
+        RUN cargo install cargo-script
+      extra_args:
+        - "--build-arg"
+        - "BUILDKIT_INLINE_CACHE=1"
+    ```
+  </Accordion>
+
+  <Accordion title="Can't use Docker — Docker not installed">
+    Docker builds require Docker to be installed and running on the host. If Docker is not available, use a native build instead.
+
+    Replace the `docker_build:` block with a direct `build_cmd` that calls the compiler directly:
+
+    ```yaml
+    # scriptisto-begin
+    script_src: main.c
+    build_cmd: clang -O2 main.c -o ./script
+    # scriptisto-end
+    ```
+
+    If you need a specific compiler version, consider using your system's package manager to install it natively.
+  </Accordion>
+
+  <Accordion title="Docker image is stale">
+    If you update the `dockerfile:` content in your script, Scriptisto detects the script change and rebuilds — but by default it passes the existing Docker layer cache to `docker build`. This means unchanged layers may still use old content.
+
+    To rebuild the Docker image from scratch without any layer cache, use `SCRIPTISTO_BUILD=full`:
+
+    ```bash
+    SCRIPTISTO_BUILD=full ./script.rs
+    ```
+
+    This passes `--no-cache` to `docker build`, ensuring a completely fresh image.
+  </Accordion>
+</AccordionGroup>
+
+## Runtime issues
+
+<AccordionGroup>
+  <Accordion title="Permission denied when running script">
+    Scriptisto scripts are regular files and must be executable. If you see `Permission denied`, the file is missing its execute bit.
+
+    ```bash
+    chmod +x ./script.rs
+    ./script.rs
+    ```
+  </Accordion>
+
+  <Accordion title="scriptisto: command not found">
+    The `scriptisto` binary is not on your `PATH`. Verify the installation:
+
+    ```bash
+    which scriptisto
+    ```
+
+    If the command returns nothing, scriptisto is either not installed or installed to a directory not in `PATH`. Common locations are `~/.cargo/bin/` (if installed via `cargo install scriptisto`) or `/usr/local/bin/` (if installed from a release binary).
+
+    Add the appropriate directory to your shell's `PATH`:
+
+    ```bash
+    # For cargo installs — add to ~/.bashrc or ~/.zshrc
+    export PATH="$HOME/.cargo/bin:$PATH"
+    ```
+  </Accordion>
+
+  <Accordion title="Script path must start with '.' or '/'">
+    Scriptisto requires that script paths be unambiguous — they must start with `.` (relative) or `/` (absolute). Bare names like `script.rs` are not accepted to avoid confusion with subcommand names.
+
+    Always prefix relative paths with `./`:
+
+    ```bash
+    # Incorrect
+    scriptisto script.rs
+
+    # Correct
+    ./script.rs
+    # or
+    scriptisto ./script.rs
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Enable debug logging
+
+Scriptisto uses `env_logger` internally. Set `RUST_LOG=debug` to see detailed information about which paths are being checked, what commands are being run, and whether a rebuild was skipped:
+
+```bash
+RUST_LOG=debug scriptisto ./script.rs
+```
+
+To limit output to a specific module:
+
+```bash
+RUST_LOG=scriptisto::build=debug scriptisto ./script.rs
+```
+
+## Clean and rebuild
+
+If you suspect a corrupted or stale cache, the safest fix is to remove it entirely and let Scriptisto rebuild from scratch:
+
+```bash
+scriptisto cache clean ./script.rs && ./script.rs
+```
+
+`cache clean` removes the cache directory and, for Docker-based scripts, removes the associated Docker image and volume. The next run performs a full build as if the script had never been compiled before.

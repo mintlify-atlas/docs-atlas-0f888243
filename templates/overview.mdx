@@ -1,0 +1,189 @@
+---
+title: "Built-in language templates for Scriptisto"
+description: "Explore all 30+ built-in templates — Rust, C, Go, Python, Java, Haskell, and more — for quick script creation with scriptisto new."
+---
+
+Scriptisto ships with over 30 built-in templates that give you a ready-to-run starter script for a wide variety of languages and runtimes. Each template includes the shebang line, a complete `scriptisto-begin`/`scriptisto-end` build config block, and a minimal working program — everything you need to start writing a script without any boilerplate.
+
+To see all available templates, run:
+
+```bash
+scriptisto new
+```
+
+To generate a starter script from a template and save it to a file, pipe the output through `tee`:
+
+```bash
+scriptisto new rust | tee script.rs
+chmod +x script.rs
+./script.rs
+```
+
+The template name is the filename in the templates directory, without the extension. For example, `python-pip` refers to `python-pip.py`, and `docker-rust` refers to `docker-rust.rs`.
+
+## Template categories
+
+<Tabs>
+  <Tab title="Systems languages">
+    These templates compile to native binaries using system-level toolchains.
+
+    | Template name | Extension | Toolchain |
+    |---|---|---|
+    | `c` | `.c` | clang + glib-2.0 |
+    | `cpp` | `.cc` | clang++ + glibmm |
+    | `rust` | `.rs` | cargo |
+    | `zig` | `.zig` | zig build-exe |
+    | `v` | `.v` | v (Vlang) |
+    | `fortran` | `.f90` | gfortran |
+  </Tab>
+  <Tab title="JVM / managed">
+    These templates target managed runtimes on the JVM or .NET.
+
+    | Template name | Extension | Toolchain |
+    |---|---|---|
+    | `java` | `.java` | gradle |
+    | `csharp` | `.cs` | dotnet (.NET 8) |
+  </Tab>
+  <Tab title="Functional">
+    These templates cover functional and Lisp-family languages.
+
+    | Template name | Extension | Toolchain |
+    |---|---|---|
+    | `haskell` | `.hs` | ghc |
+    | `ocaml` | `.ml` | dune + lwt |
+    | `reasonml` | `.re` | dune + lwt |
+    | `elixir` | `.ex` | mix escript |
+    | `racket` | `.rkt` | raco make |
+    | `sbcl` | `.lisp` | SBCL (Common Lisp) |
+    | `chicken` | `.scm` | csc (Chicken Scheme) |
+  </Tab>
+  <Tab title="Dynamic / scripted">
+    These templates use interpreted or JIT-compiled runtimes, with optional type checking.
+
+    | Template name | Extension | Toolchain |
+    |---|---|---|
+    | `python-pip` | `.py` | virtualenv + pip + mypy |
+    | `python-mypy` | `.py` | mypy + python3 |
+    | `node` | `.js` | npm + node |
+    | `deno` | `.ts` | deno bundle |
+  </Tab>
+  <Tab title="Other">
+    These templates cover additional compiled and cross-platform languages.
+
+    | Template name | Extension | Toolchain |
+    |---|---|---|
+    | `go` | `.go` | go build + go mod |
+    | `pascal` | `.pp` | fpc (Free Pascal) |
+    | `crystal` | `.cr` | shards + crystal |
+    | `dart` | `.dart` | dart compile exe |
+    | `dart_multifile` | `.dart` | dart compile exe (project mode) |
+    | `cobol` | `.cob` | cobc (GnuCOBOL) |
+  </Tab>
+  <Tab title="Docker">
+    These templates build inside a Docker container, useful when you want a reproducible build environment or need to produce a statically linked binary without installing compilers locally.
+
+    | Template name | Extension | Base image |
+    |---|---|---|
+    | `docker-c` | `.c` | alpine + clang (static) |
+    | `docker-rust` | `.rs` | clux/muslrust (musl static) |
+    | `docker-ocaml` | `.ml` | ocaml/opam2:alpine |
+    | `docker-reason` | `.re` | ocaml/opam2:alpine + reason |
+  </Tab>
+</Tabs>
+
+## Representative templates
+
+The three examples below show what a typical template looks like. Every template follows the same pattern: a shebang line, an embedded build config block in a comment, and a working program.
+
+<CodeGroup>
+
+```rust rust.rs
+#!/usr/bin/env scriptisto
+
+// scriptisto-begin
+// script_src: src/main.rs
+// build_cmd: cargo build --release && strip ./target/release/script
+// target_bin: ./target/release/script
+// files:
+//  - path: Cargo.toml
+//    content: |
+//     package = { name = "script", version = "0.1.0", edition = "2018"}
+//     [dependencies]
+//     clap={version="4", features=["derive"]}
+// scriptisto-end
+
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[command(name = "script", about = "A script.")]
+struct Opt {
+    /// Example input
+    #[arg(short, long)]
+    input: Option<u32>,
+}
+
+fn main() {
+    let opt = Opt::parse();
+    println!("Hello, Rust! Command line options: {:?}", opt);
+}
+```
+
+```c c.c
+#!/usr/bin/env scriptisto
+
+#include <glib.h>
+#include <stdio.h>
+
+// scriptisto-begin
+// script_src: main.c
+// build_cmd: clang -O2 main.c `pkg-config --libs --cflags glib-2.0` -o ./script
+// scriptisto-end
+
+int main(int argc, char* argv[]) {
+  const gchar* user = g_getenv("USER");
+  printf("Hello, C! Current user: %s\n", user);
+  return 0;
+}
+```
+
+```python python-pip.py
+#!/usr/bin/env scriptisto
+
+# scriptisto-begin
+# script_src: script.py
+# build_once_cmd: virtualenv -p python3 . && . ./bin/activate && pip install mypy termcolor
+# build_cmd: . ./bin/activate && mypy script.py && python3 -m compileall . && chmod +x ./run.sh
+# target_bin: ./run.sh
+# files:
+#   - path: run.sh
+#     content: |
+#       #!/bin/sh
+#       export DIR=$(dirname $0)
+#       . $DIR/bin/activate
+#       python3 $DIR/script.py $@
+# scriptisto-end
+
+import argparse
+from termcolor import colored, cprint
+from typing import Optional
+
+def print_hello(input: Optional[int]):
+    msg = "Hello, Python! Input: %d" % (input or 0)
+    cprint(msg, 'green')
+
+def main():
+  parser = argparse.ArgumentParser()
+  parser.add_argument("--input", type=int, help="Example input.")
+  args = parser.parse_args()
+
+  print_hello(args.input)
+
+if __name__== "__main__":
+  main()
+```
+
+</CodeGroup>
+
+<Tip>
+  You can create your own templates and import them with `scriptisto template import`. Custom templates are stored in `~/.config/scriptisto/templates/` and appear alongside the built-in templates in `scriptisto new`. See [Create and manage custom templates](/templates/managing-templates) for details.
+</Tip>

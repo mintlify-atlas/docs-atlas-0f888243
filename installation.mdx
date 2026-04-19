@@ -1,0 +1,64 @@
+---
+title: "Install Scriptisto on Linux and macOS"
+description: "Install Scriptisto via Cargo, a prebuilt statically-linked binary, or a distribution package for Debian, Ubuntu, and RPM-based systems."
+---
+
+Scriptisto supports several installation methods. Choose the one that best fits your environment: build from source with Cargo, download a prebuilt binary, or use a distribution package.
+
+<Tabs>
+  <Tab title="Cargo">
+    If you have Rust and Cargo installed, you can install Scriptisto directly from [crates.io](https://crates.io/crates/scriptisto):
+
+    ```bash
+    cargo install scriptisto
+    ```
+
+    This builds Scriptisto from source and places the `scriptisto` binary in `~/.cargo/bin`. Make sure that directory is on your `PATH`.
+  </Tab>
+  <Tab title="Prebuilt binary">
+    Prebuilt binaries are available on the [GitHub Releases page](https://github.com/igor-petruk/scriptisto/releases). Download the archive for your platform, extract it, and move the `scriptisto` binary to a directory on your `PATH`, for example:
+
+    ```bash
+    # Example for a Linux x86_64 release archive
+    tar -xzf scriptisto-*.tar.gz
+    sudo mv scriptisto /usr/local/bin/
+    ```
+
+    Check the releases page for the exact archive name matching your platform and the latest version.
+  </Tab>
+  <Tab title="Debian/Ubuntu">
+    A `.deb` package is available on the [GitHub Releases page](https://github.com/igor-petruk/scriptisto/releases). Download the `.deb` file for the latest release and install it with `dpkg`:
+
+    ```bash
+    sudo dpkg -i scriptisto_*.deb
+    ```
+  </Tab>
+  <Tab title="RPM">
+    An `.rpm` package is available on the [GitHub Releases page](https://github.com/igor-petruk/scriptisto/releases). Download the `.rpm` file for the latest release and install it with your package manager:
+
+    ```bash
+    # On Fedora / RHEL / CentOS
+    sudo rpm -i scriptisto-*.rpm
+    ```
+  </Tab>
+</Tabs>
+
+## Verify the installation
+
+After installing, confirm that `scriptisto` is available on your `PATH`:
+
+```bash
+scriptisto --help
+```
+
+To see all built-in templates that you can use to create new scripts, run:
+
+```bash
+scriptisto new
+```
+
+This lists every available template by name.
+
+<Note>
+  The prebuilt binary is statically linked, so it runs on most Linux systems without any additional runtime dependencies. You do not need to install Rust or any system libraries to use the prebuilt binary.
+</Note>

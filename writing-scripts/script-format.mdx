@@ -1,0 +1,130 @@
+---
+title: "Scriptisto script format and shebang syntax"
+description: "How a scriptisto script is structured: shebang line, source code, and the YAML config block in comments between scriptisto-begin and scriptisto-end markers."
+---
+
+A scriptisto script is a single source file that contains both your program code and the build instructions needed to compile it. The build instructions are written as YAML and embedded inside a comment block delimited by `scriptisto-begin` and `scriptisto-end`. When you execute the file, scriptisto reads those instructions, compiles the script (if it has changed since the last run), and delegates execution to the resulting binary — all transparently.
+
+## Script anatomy
+
+Every scriptisto script has three parts:
+
+1. **Shebang line** — `#!/usr/bin/env scriptisto` makes the file directly executable.
+2. **Source code** — the normal program source in whatever language you are using.
+3. **Build config block** — a YAML document wrapped in comment markers, telling scriptisto how to compile the script.
+
+The shebang, source code, and config block can appear in any order within the file, but placing the config block near the top (after the shebang) is the conventional style.
+
+```
+#!/usr/bin/env scriptisto
+<source code>
+// scriptisto-begin
+// script_src: ...
+// build_cmd: ...
+// scriptisto-end
+<more source code>
+```
+
+## The scriptisto-begin / scriptisto-end block
+
+Scriptisto scans the file line by line looking for a line that contains the text `scriptisto-begin`. The column position of that text determines the **prefix length** — the number of leading characters that are stripped from every subsequent line before parsing it as YAML.
+
+For example, in a C or Rust file the comment prefix is `// ` (3 characters). Scriptisto strips those 3 characters from each line inside the block, leaving clean YAML for the parser. The block ends when a line (after stripping) starts with `scriptisto-end`.
+
+<Note>
+Only the lines between `scriptisto-begin` and `scriptisto-end` are parsed as YAML. Lines outside the block — including the shebang and all source code — are ignored by the config parser.
+</Note>
+
+## Examples
+
+<Tabs>
+  <Tab title="C">
+```c
+#!/usr/bin/env scriptisto
+
+#include <glib.h>
+#include <stdio.h>
+
+// scriptisto-begin
+// script_src: main.c
+// build_cmd: clang -O2 main.c `pkg-config --libs --cflags glib-2.0` -o ./script
+// scriptisto-end
+
+int main(int argc, char* argv[]) {
+  const gchar* user = g_getenv("USER");
+  printf("Hello, C! Current user: %s\n", user);
+  return 0;
+}
+```
+
+The comment prefix is `// ` (2 slashes + 1 space = 3 characters). Scriptisto strips those 3 characters from each line inside the block.
+  </Tab>
+  <Tab title="Rust">
+```rust
+#!/usr/bin/env scriptisto
+
+// scriptisto-begin
+// script_src: src/main.rs
+// build_cmd: cargo build --release && strip ./target/release/script
+// target_bin: ./target/release/script
+// files:
+//  - path: Cargo.toml
+//    content: |
+//     package = { name = "script", version = "0.1.0", edition = "2018"}
+//     [dependencies]
+//     clap={version="4", features=["derive"]}
+// scriptisto-end
+
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[command(name = "script", about = "A script.")]
+struct Opt {
+    /// Example input
+    #[arg(short, long)]
+    input: Option<u32>,
+}
+
+fn main() {
+    let opt = Opt::parse();
+    println!("Hello, Rust! Command line options: {:?}", opt);
+}
+```
+
+The same `// ` prefix is used. The `files` array embeds a `Cargo.toml` directly in the script — scriptisto writes it to the cache directory before building.
+  </Tab>
+</Tabs>
+
+## The replace_shebang_with field
+
+Some languages — notably Go — treat the `#!` shebang line as a syntax error. The `replace_shebang_with` field solves this: scriptisto replaces the first line of the copied source file with whatever string you provide before invoking the build command.
+
+In the Go template the shebang is replaced with `//` (an empty Go comment), so the compiler never sees the `#!`:
+
+```go
+#!/usr/bin/env scriptisto
+
+package main
+
+// scriptisto-begin
+// script_src: main.go
+// build_once_cmd: go mod tidy
+// build_cmd: go build -o script
+// replace_shebang_with: //
+// files:
+//  - path: go.mod
+//    content: |
+//      module example.com/a/b
+//      require (
+//          github.com/fatih/color v1.13.0
+//      )
+// scriptisto-end
+
+import "github.com/fatih/color"
+
+func main() {
+	color.Yellow("Hello, Go!")
+}
+```
+
+When scriptisto copies `main.go` into the cache directory, the first line becomes `//` instead of `#!/usr/bin/env scriptisto`, allowing `go build` to succeed.

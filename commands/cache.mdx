@@ -1,0 +1,100 @@
+---
+title: "scriptisto cache — manage compiled script cache"
+description: "Manage the Scriptisto build cache with cache info, clean, and get. Inspect cache paths, reclaim disk space, and remove Docker images used by compiled scripts."
+---
+
+When scriptisto compiles a script it stores the resulting binary and build artefacts in a per-script cache directory. The `scriptisto cache` subcommands let you inspect where that cache lives, how large it is, and clean it up when it is no longer needed — for example after you have finished working on a script or when you want to reclaim disk space.
+
+## Usage
+
+```bash
+scriptisto cache <subcommand> [options]
+```
+
+<Tabs>
+  <Tab title="cache info">
+    Shows information about the cache directory for a script.
+
+    ```bash
+    scriptisto cache info <file>
+    ```
+
+    | Argument | Description |
+    | --- | --- |
+    | `<file>` | Path to the script file. |
+
+    ### Example
+
+    ```bash
+    $ scriptisto cache info ./hello.rs
+    cache_path:          /home/user/.cache/scriptisto/a1b2c3d4e5f6...
+    ```
+
+    For scripts that use Docker-based builds, additional fields are shown:
+
+    ```bash
+    $ scriptisto cache info ./docker-script.rs
+    cache_path:          /home/user/.cache/scriptisto/a1b2c3d4e5f6...
+    dir_size:            14 MiB
+    docker_image:        scriptisto-a1b2c3d4e5f6...
+    docker_src_volume:   scriptisto-src-a1b2c3d4e5f6...
+    ```
+
+    | Field | Description |
+    | --- | --- |
+    | `cache_path` | Absolute path to the cache directory for this script. Always present. |
+    | `docker_image` | Name of the Docker image used during the build. Only present for Docker-based builds. |
+    | `docker_src_volume` | Name of the Docker volume that holds the source files. Only present for Docker-based builds. |
+    | `dir_size` | Total size of the cache directory on disk. Only present for Docker-based builds. |
+  </Tab>
+  <Tab title="cache clean">
+    Removes the cache directory for a script. Also removes the associated Docker image and volume if they exist.
+
+    ```bash
+    scriptisto cache clean <file>
+    ```
+
+    The alias `cache clear` is also accepted:
+
+    ```bash
+    scriptisto cache clear <file>
+    ```
+
+    | Argument | Description |
+    | --- | --- |
+    | `<file>` | Path to the script file whose cache should be removed. |
+
+    ### Example
+
+    ```bash
+    scriptisto cache clean ./hello.rs
+    ```
+
+    After running this command the next execution of the script will trigger a full recompile.
+
+    <Note>
+      `cache clean` removes only the image and volume associated with **this specific script**. It does not run `docker system prune` or remove any other Docker resources. If you have other scriptisto scripts that share the same base image, those are not affected.
+    </Note>
+  </Tab>
+  <Tab title="cache get">
+    Prints a single cache property by name. Useful for scripting — for example, to find the cache directory path without parsing the full `info` output.
+
+    ```bash
+    scriptisto cache get <name> <file>
+    ```
+
+    | Argument | Description |
+    | --- | --- |
+    | `<name>` | The property name to retrieve, e.g. `cache_path`. |
+    | `<file>` | Path to the script file. |
+
+    ### Example
+
+    ```bash
+    $ scriptisto cache get cache_path ./hello.rs
+    /home/user/.cache/scriptisto/a1b2c3d4e5f6...
+    ```
+
+    The available property names are the same as the fields shown by `cache info`: `cache_path`, and (for Docker builds) `docker_image`, `docker_src_volume`, `dir_size`.
+  </Tab>
+</Tabs>

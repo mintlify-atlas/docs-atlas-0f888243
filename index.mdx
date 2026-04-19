@@ -1,97 +1,90 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Scriptisto: Scripts in Compiled Languages"
+description: "Scriptisto is a language-agnostic shebang interpreter that lets you write single-file scripts in Rust, C, Go, and 25+ compiled languages."
 ---
 
-## Setting up
+Scriptisto works as a shebang interpreter for compiled languages. Add `#!/usr/bin/env scriptisto` to any source file, embed your build instructions in a comment block, and run it directly from your terminal — Scriptisto handles compilation, caching, and execution automatically.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Scriptisto via Cargo, prebuilt binary, or your system package manager.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Write and run your first compiled script in under five minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Script format" icon="file-code" href="/writing-scripts/script-format">
+    Learn the scriptisto-begin/end block syntax and how build specs work.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Language templates" icon="layer-group" href="/templates/overview">
+    Explore 30+ built-in templates for Rust, C, Go, Java, and more.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## How it works
 
-Everything you need to create world-class documentation.
+Scriptisto reads embedded build instructions from comments in your script file, compiles the script, caches the result, and executes the compiled binary — all transparently.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+<Steps>
+  <Step title="Add the shebang">
+    Put `#!/usr/bin/env scriptisto` as the first line of your source file.
+  </Step>
+  <Step title="Embed build config">
+    Add a `scriptisto-begin` / `scriptisto-end` YAML block in a comment describing how to build the script.
+  </Step>
+  <Step title="Make it executable and run">
+    Run `chmod +x ./script.rs` then `./script.rs` — Scriptisto compiles on first run and caches the result.
+  </Step>
+</Steps>
 
-## Need inspiration?
+## Example: a Rust script
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+```rust script.rs
+#!/usr/bin/env scriptisto
+
+// scriptisto-begin
+// script_src: src/main.rs
+// build_cmd: cargo build --release && strip ./target/release/script
+// target_bin: ./target/release/script
+// files:
+//  - path: Cargo.toml
+//    content: |
+//     package = { name = "script", version = "0.1.0", edition = "2018"}
+//     [dependencies]
+//     clap={version="4", features=["derive"]}
+// scriptisto-end
+
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[command(name = "script", about = "A script.")]
+struct Opt {
+    #[arg(short, long)]
+    input: Option<u32>,
+}
+
+fn main() {
+    let opt = Opt::parse();
+    println!("Hello, Rust! Command line options: {:?}", opt);
+}
+```
+
+<Note>
+  Scriptisto caches compiled binaries by script content hash. Once built, re-running the same script takes less than 1 ms of overhead.
+</Note>
+
+## Explore the docs
+
+<CardGroup cols={2}>
+  <Card title="Build configuration reference" icon="gear" href="/writing-scripts/build-config">
+    Full reference for all BuildSpec fields: build_cmd, target_bin, docker_build, and more.
+  </Card>
+  <Card title="Docker builds" icon="docker" href="/writing-scripts/docker-builds">
+    Build scripts inside Docker containers without installing compilers locally.
+  </Card>
+  <Card title="Command reference" icon="terminal" href="/commands/run">
+    Complete reference for all scriptisto subcommands and flags.
+  </Card>
+  <Card title="Caching internals" icon="database" href="/advanced/caching">
+    Understand how build caching works and how to manage cache entries.
+  </Card>
+</CardGroup>

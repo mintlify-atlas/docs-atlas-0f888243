@@ -1,0 +1,161 @@
+---
+title: "Environment variables for Scriptisto"
+description: "Reference for Scriptisto env vars: SCRIPTISTO_BUILD, SCRIPTISTO_BUILD_LOGS, SCRIPTISTO_CACHE_DIR, SCRIPTISTO_SOURCE_DIR, SCRIPTISTO_SOURCE, and RUST_LOG."
+---
+
+Scriptisto reads several environment variables to control how it builds and runs scripts. Some variables are read before the build starts; others are set by Scriptisto itself and passed to the compiled binary at runtime. The table below summarizes all variables; the sections that follow describe each one in detail with examples.
+
+| Variable | Direction | Purpose |
+|----------|-----------|---------|
+| `SCRIPTISTO_BUILD` | Read by Scriptisto | Controls the build mode (default, source, full). |
+| `SCRIPTISTO_BUILD_LOGS` | Read by Scriptisto | Shows build stdout/stderr when set. |
+| `SCRIPTISTO_CACHE_DIR` | Set by Scriptisto | Path to the cache directory; available to the script at runtime. |
+| `SCRIPTISTO_SOURCE_DIR` | Set by Scriptisto | Directory containing the script file; available during build and at runtime. |
+| `SCRIPTISTO_SOURCE` | Set by Scriptisto | Full path to the script file itself; available during build and at runtime. |
+| `RUST_LOG` | Read by Scriptisto | Controls Scriptisto's own debug logging via `env_logger`. |
+| `EDITOR` | Read by Scriptisto | Editor used by `scriptisto template edit`. |
+
+---
+
+## `SCRIPTISTO_BUILD`
+
+<ParamField path="SCRIPTISTO_BUILD" type="string">
+  Controls the build mode. When unset, Scriptisto rebuilds only if the script or its `extra_src_paths` have changed. Set to `source` to rebuild source every run. Set to `full` for a complete rebuild including Docker image and `build_once_cmd`.
+</ParamField>
+
+**Values:**
+
+- *(unset)* — Default mode. Rebuild only when the script file or `extra_src_paths` are newer than the last successful build.
+- `source` — Rebuild source on every invocation, skipping the modification-time check. The Docker image and `build_once_cmd` are not re-run.
+- `full` — Full rebuild. Re-runs `build_once_cmd`, rebuilds the Docker image with `--no-cache`, and recompiles. Use this when you need a clean slate.
+
+```bash
+# Default: rebuild only if the script changed (no env var needed)
+./script.rs
+
+# Force a source rebuild every time
+SCRIPTISTO_BUILD=source ./script.rs
+
+# Full rebuild — re-runs build_once_cmd and Docker image
+SCRIPTISTO_BUILD=full ./script.rs
+```
+
+You can also pass it via the `scriptisto build` subcommand using the `--build-mode` flag:
+
+```bash
+scriptisto build --build-mode full ./script.rs
+```
+
+---
+
+## `SCRIPTISTO_BUILD_LOGS`
+
+<ParamField path="SCRIPTISTO_BUILD_LOGS" type="string">
+  When set to any non-empty value, build output (stdout and stderr from `build_cmd`) is printed to the terminal instead of being suppressed. Useful for diagnosing build failures.
+</ParamField>
+
+By default, build output is captured and hidden. This keeps the terminal clean during normal use but makes failures hard to debug. Set this variable to any non-empty value to stream build output directly to your terminal.
+
+```bash
+# Show build output while running the script
+SCRIPTISTO_BUILD_LOGS=1 ./script.rs
+
+# Combine with a forced rebuild to see the full build from scratch
+SCRIPTISTO_BUILD=source SCRIPTISTO_BUILD_LOGS=1 ./script.rs
+```
+
+---
+
+## `SCRIPTISTO_CACHE_DIR`
+
+<ParamField path="SCRIPTISTO_CACHE_DIR" type="string">
+  Set by Scriptisto at runtime to the absolute path of the cache directory for the current script. Available to the compiled binary and any processes it spawns. Do not set this variable manually.
+</ParamField>
+
+Scriptisto sets `SCRIPTISTO_CACHE_DIR` both during `build_cmd` execution (for non-Docker builds) and before executing the compiled binary via `exec`. `build_cmd` can use this variable to write artifacts to the right location, and the script binary can use it at runtime to locate those same artifacts.
+
+```bash
+# Inside a wrapper script, find a shared library in the cache dir
+LD_LIBRARY_PATH="$SCRIPTISTO_CACHE_DIR" ./my-binary
+```
+
+The cache path follows the pattern `~/.cache/scriptisto/bin/<absolute-script-path>/`. Do not rely on its exact structure; use this variable to reference it portably.
+
+<Note>
+`SCRIPTISTO_CACHE_DIR` is also set during the build command itself (for non-Docker builds), so `build_cmd` can use it to place artifacts in the right location.
+</Note>
+
+---
+
+## `SCRIPTISTO_SOURCE_DIR`
+
+<ParamField path="SCRIPTISTO_SOURCE_DIR" type="string">
+  Set by Scriptisto to the absolute path of the directory containing the script file. Available to `build_cmd` during non-Docker builds and to the compiled binary at runtime.
+</ParamField>
+
+Use this in `build_cmd` when you need to reference files that live next to the script on disk but are not embedded in the `files:` array.
+
+```bash
+# In build_cmd, copy a data file from the script's directory into the cache
+build_cmd: cp "$SCRIPTISTO_SOURCE_DIR/data.json" ./data.json && cargo build --release
+```
+
+---
+
+## `SCRIPTISTO_SOURCE`
+
+<ParamField path="SCRIPTISTO_SOURCE" type="string">
+  Set by Scriptisto to the absolute path of the script file itself. Available to `build_cmd` during non-Docker builds and to the compiled binary at runtime.
+</ParamField>
+
+The Dart multifile template uses this variable directly in `build_cmd` to reference the script as a compile target:
+
+```bash
+build_cmd: dart compile exe "$SCRIPTISTO_SOURCE" -o ./script
+```
+
+<Note>
+`SCRIPTISTO_SOURCE_DIR` and `SCRIPTISTO_SOURCE` are set only for non-Docker builds. Inside a Docker build container, use `src_mount_dir` to locate your source files.
+</Note>
+
+---
+
+## `RUST_LOG`
+
+<ParamField path="RUST_LOG" type="string">
+  Standard `env_logger` variable. Controls the verbosity of Scriptisto's own diagnostic output. Does not affect the script being run.
+</ParamField>
+
+Scriptisto uses the [`env_logger`](https://docs.rs/env_logger) crate, so you can use any filter expression supported by that crate.
+
+```bash
+# Enable debug-level logging for all of Scriptisto
+RUST_LOG=debug scriptisto ./script.rs
+
+# Enable debug logging only for the build module
+RUST_LOG=scriptisto::build=debug scriptisto ./script.rs
+```
+
+This is useful when you want to see exactly what cache paths are being checked, what commands are being run, and whether a rebuild was skipped.
+
+---
+
+## `EDITOR`
+
+<ParamField path="EDITOR" type="string">
+  The editor command to open when running `scriptisto template edit`. Falls back to the system default if unset.
+</ParamField>
+
+```bash
+# Edit a template with VS Code
+EDITOR="code --wait" scriptisto template edit rust
+
+# Edit a template with neovim
+EDITOR=nvim scriptisto template edit python3
+```
+
+---
+
+<Tip>
+Use `SCRIPTISTO_BUILD=source SCRIPTISTO_BUILD_LOGS=1 ./script.rs` to force a full source rebuild with all build output visible. This is the fastest way to diagnose a broken build.
+</Tip>

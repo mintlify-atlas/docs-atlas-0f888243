@@ -1,0 +1,69 @@
+---
+title: "Scriptisto: shebang interpreter for compiled languages"
+description: "Scriptisto is a shebang interpreter for compiled languages. Write single-file Rust, C, Go, and 25+ language scripts with embedded build config and auto-caching."
+---
+
+Scriptisto enables you to write one-file scripts in languages that require compilation, dependency fetching, or preprocessing. It works as a shebang interpreter: add `#!/usr/bin/env scriptisto` to any source file, embed build instructions in a comment block, and run the file directly — Scriptisto compiles it, caches the binary, and executes it on your behalf.
+
+## How it works
+
+When you run a scriptisto-powered file, Scriptisto extracts the YAML build configuration from the `scriptisto-begin` / `scriptisto-end` comment block, runs the build command, and stores the resulting binary in a content-addressed cache. On every subsequent run, Scriptisto checks whether the script has changed. If it has not, it delegates directly to the cached binary with less than 1 ms of overhead. If it has, it rebuilds automatically before running.
+
+This means you get the ergonomics of a scripting language — run a file, pass arguments, use a shebang — while writing in any compiled language you already know.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Language-agnostic" icon="globe">
+    Works with any language that has a build command. Scriptisto ships with 30+ built-in templates covering Rust, C, C++, Go, Java, Haskell, OCaml, Zig, and more.
+  </Card>
+  <Card title="Automatic build caching" icon="bolt">
+    Compiled binaries are cached by script content hash. Once built, re-running an unchanged script takes less than 1 ms of overhead — no recompilation.
+  </Card>
+  <Card title="Embedded build config" icon="file-code">
+    Build instructions live inside the script file itself as a YAML block in comments. No separate Makefile or build script needed.
+  </Card>
+  <Card title="Docker-based builds" icon="docker">
+    Build scripts inside Docker containers without installing a compiler on your host system. Useful for reproducible builds and CI environments.
+  </Card>
+  <Card title="30+ built-in templates" icon="layer-group">
+    Use `scriptisto new` to list all available templates and generate a starter script for your language of choice.
+  </Card>
+  <Card title="Custom template management" icon="pen-to-square">
+    Import, edit, and remove your own templates with `scriptisto template import`, `scriptisto template edit`, and `scriptisto template rm`.
+  </Card>
+</CardGroup>
+
+## Example: a C script
+
+The following example is a complete, runnable C script. The shebang on the first line tells your shell to use scriptisto, and the comment block between `scriptisto-begin` and `scriptisto-end` is the build configuration.
+
+```c script.c
+#!/usr/bin/env scriptisto
+
+#include <stdio.h>
+#include <glib.h>
+
+// scriptisto-begin
+// script_src: main.c
+// build_cmd: clang -O2 main.c `pkg-config --libs --cflags glib-2.0` -o ./script
+// scriptisto-end
+
+int main(int argc, char *argv[]) {
+  gchar* user = g_getenv("USER");
+  printf("Hello, C! Current user: %s\n", user);
+  return 0;
+}
+```
+
+After marking the file executable, you run it like any other script:
+
+```bash
+$ chmod +x ./script.c
+$ ./script.c
+Hello, C! Current user: username
+```
+
+## Availability
+
+Scriptisto is available on [crates.io](https://crates.io/crates/scriptisto) as version 2.2.0, as well as via prebuilt binaries and distribution packages. See [Installation](/installation) for all options.

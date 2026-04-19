@@ -1,0 +1,124 @@
+---
+title: "scriptisto template — manage custom templates"
+description: "Manage Scriptisto templates with template ls, import, edit, and rm. Custom templates are stored in ~/.config/scriptisto/templates/ and can override built-ins."
+---
+
+scriptisto ships with a set of built-in templates for common languages. The `scriptisto template` subcommands let you extend this set with your own templates, edit existing ones, and remove customisations when you no longer need them. Custom templates are stored in your user config directory under `scriptisto/templates/`.
+
+## Usage
+
+```bash
+scriptisto template <subcommand> [options]
+```
+
+## Subcommands
+
+### template ls
+
+List all templates — both built-in and any you have imported or edited.
+
+```bash
+scriptisto template ls
+```
+
+The alias `template list` is also accepted:
+
+```bash
+scriptisto template list
+```
+
+**Example:**
+
+```bash
+$ scriptisto template ls
++------------------+--------+-----------+
+| Template Name    | Custom | Extension |
++==================+========+===========+
+| c                |        | .c        |
+| my-tool          | yes    | .rs       |
+| rust             |        | .rs       |
+| zig              |        | .zig      |
++------------------+--------+-----------+
+```
+
+---
+
+### template import
+
+Import a file from disk as a custom template. The template name is derived from the filename with the extension stripped.
+
+```bash
+scriptisto template import <file>
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | Path to the script file to import. The file extension is stripped to form the template name. |
+
+**Example:**
+
+```bash
+scriptisto template import ./my-tool.rs
+```
+
+After this, `scriptisto new my-tool` will print the contents of `my-tool.rs`.
+
+---
+
+### template edit
+
+Open an existing template in your editor for quick modifications. Both built-in and custom templates can be edited.
+
+```bash
+scriptisto template edit <template_name>
+```
+
+| Argument | Description |
+| --- | --- |
+| `<template_name>` | The name of the template to edit (as shown by `template ls`). |
+
+**Example:**
+
+```bash
+scriptisto template edit rust
+```
+
+<Note>
+  `template edit` opens the template in the editor defined by the `$EDITOR` environment variable. Make sure `$EDITOR` is set before running this command, for example:
+
+  ```bash
+  export EDITOR=vim
+  scriptisto template edit rust
+  ```
+
+  If no changes are made (or the editor is closed without saving), scriptisto reports that no changes were made and leaves the template unchanged.
+</Note>
+
+---
+
+### template rm
+
+Remove a custom template, or reset a built-in template that you have modified back to its original contents.
+
+```bash
+scriptisto template rm <template_name>
+```
+
+The aliases `template remove` and `template delete` are also accepted:
+
+```bash
+scriptisto template remove <template_name>
+scriptisto template delete <template_name>
+```
+
+| Argument | Description |
+| --- | --- |
+| `<template_name>` | The name of the template to remove or reset. |
+
+**Example:**
+
+```bash
+scriptisto template rm my-tool
+```
+
+If `<template_name>` refers to a built-in template that has not been customised, scriptisto will report that it is already at its built-in content and exit without making changes.

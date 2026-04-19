@@ -1,80 +1,161 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with Scriptisto"
+description: "Write and run your first compiled Rust script using Scriptisto, from generating a template to modifying and re-running it with automatic rebuild."
 ---
 
-## Get started in three steps
+In this guide you will create a Rust script from a built-in template, make it executable, run it for the first time, and modify it to see Scriptisto rebuild and re-execute it automatically. The whole process takes under five minutes.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Create a new script from the Rust template">
+    Use `scriptisto new` to print the contents of the built-in `rust` template, and pipe it into a new file:
 
-### Step 1: Set up your local environment
+    ```bash
+    scriptisto new rust | tee hello.rs
+    ```
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    The `scriptisto new` command writes the template to standard output. `tee` saves it to `hello.rs` and also prints it to your terminal so you can see what was generated.
+  </Step>
+  <Step title="Make the script executable">
+    Mark the file as executable so your shell can run it directly:
 
-### Step 2: Deploy your changes
+    ```bash
+    chmod +x hello.rs
+    ```
+  </Step>
+  <Step title="Run the script for the first time">
+    Execute the script:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    ./hello.rs
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    On the first run, Scriptisto reads the embedded build configuration, invokes `cargo build --release`, and caches the resulting binary. Because this is a full Cargo build, it may take a moment. Build output is suppressed by default — you will not see compiler messages unless you set `SCRIPTISTO_BUILD_LOGS=1`.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    Once the build finishes, you will see output similar to:
 
-### Step 3: Go live
+    ```
+    Hello, Rust! Command line options: Opt { input: None }
+    ```
+  </Step>
+  <Step title="Understand the script content">
+    Here is the full content of the `rust` template that was written to `hello.rs`:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```rust hello.rs
+    #!/usr/bin/env scriptisto
 
-## Next steps
+    // scriptisto-begin
+    // script_src: src/main.rs
+    // build_cmd: cargo build --release && strip ./target/release/script
+    // target_bin: ./target/release/script
+    // files:
+    //  - path: Cargo.toml
+    //    content: |
+    //     package = { name = "script", version = "0.1.0", edition = "2018"}
+    //     [dependencies]
+    //     clap={version="4", features=["derive"]}
+    // scriptisto-end
 
-Now that you have your docs running, explore these key features:
+    use clap::Parser;
 
-<CardGroup cols={2}>
+    #[derive(Debug, Parser)]
+    #[command(name = "script", about = "A script.")]
+    struct Opt {
+        /// Example input
+        #[arg(short, long)]
+        input: Option<u32>,
+    }
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+    fn main() {
+        let opt = Opt::parse();
+        println!("Hello, Rust! Command line options: {:?}", opt);
+    }
+    ```
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+    The `scriptisto-begin` / `scriptisto-end` block is a YAML build configuration embedded in comments. It tells Scriptisto the source file name (`script_src`), the command to compile it (`build_cmd`), which binary to run after the build (`target_bin`), and any additional files to generate in the build directory (here, a `Cargo.toml`).
+  </Step>
+  <Step title="Modify the script">
+    Open `hello.rs` in your editor and change the `println!` call in `main` to print something custom:
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+    ```rust
+    fn main() {
+        let opt = Opt::parse();
+        println!("My first Scriptisto script! Input: {:?}", opt.input);
+    }
+    ```
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    Save the file.
+  </Step>
+  <Step title="Run again — Scriptisto rebuilds automatically">
+    Run the script again:
 
-</CardGroup>
+    ```bash
+    ./hello.rs
+    ```
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+    Because the file content changed, Scriptisto detects the change, rebuilds the binary, and runs it:
+
+    ```
+    My first Scriptisto script! Input: None
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Next time you run an unchanged script, the cached binary executes instantly — no recompilation.
+</Tip>
+
+## Try other languages
+
+Scriptisto ships with templates for 30+ languages. Here are the built-in `c` and `go` templates:
+
+<CodeGroup>
+
+```c c.c
+#!/usr/bin/env scriptisto
+
+#include <glib.h>
+#include <stdio.h>
+
+// scriptisto-begin
+// script_src: main.c
+// build_cmd: clang -O2 main.c `pkg-config --libs --cflags glib-2.0` -o ./script
+// scriptisto-end
+
+int main(int argc, char* argv[]) {
+  const gchar* user = g_getenv("USER");
+  printf("Hello, C! Current user: %s\n", user);
+  return 0;
+}
+```
+
+```go go.go
+#!/usr/bin/env scriptisto
+
+package main
+
+// scriptisto-begin
+// script_src: main.go
+// build_once_cmd: go mod tidy
+// build_cmd: go build -o script
+// replace_shebang_with: //
+// files:
+//  - path: go.mod
+//    content: |
+//      module example.com/a/b
+//      require (
+//          github.com/fatih/color v1.13.0
+//      )
+// scriptisto-end
+
+import "github.com/fatih/color"
+
+func main() {
+	color.Yellow("Hello, Go!")
+}
+```
+
+</CodeGroup>
+
+Generate any template with `scriptisto new <template_name>`. Run `scriptisto new` without arguments to list all available templates.
+
+For a detailed explanation of all build configuration fields — `script_src`, `build_cmd`, `build_once_cmd`, `target_bin`, `files`, and more — see [Script format](/writing-scripts/script-format).

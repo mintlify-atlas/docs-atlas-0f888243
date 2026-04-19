@@ -1,0 +1,171 @@
+---
+title: "Build configuration reference for Scriptisto scripts"
+description: "Complete BuildSpec YAML field reference: script_src, build_cmd, build_once_cmd, target_bin, files, docker_build, extra_src_paths, and build_in_script_dir."
+---
+
+The build configuration is a YAML document embedded between `scriptisto-begin` and `scriptisto-end` markers inside your script's comments. Scriptisto parses this YAML into a `BuildSpec` struct each time the script is executed. If the script has changed since the last run, scriptisto uses the spec to rebuild it; otherwise it delegates immediately to the cached binary with under 1 ms overhead.
+
+All fields below correspond directly to the fields in the `BuildSpec` struct in `src/cfg.rs`.
+
+## Fields
+
+<ParamField path="script_src" type="string" required>
+  The path (relative to the cache directory) where scriptisto writes the script's source before building. This is the file your build command should compile.
+
+  ```yaml
+  script_src: src/main.rs
+  ```
+</ParamField>
+
+<ParamField path="build_cmd" type="string">
+  The shell command scriptisto runs to compile the script. The command is executed with `/bin/sh -c` inside the cache directory (or the script's own directory if `build_in_script_dir` is `true`). For Docker builds this command runs inside the container.
+
+  ```yaml
+  build_cmd: cargo build --release && strip ./target/release/script
+  ```
+</ParamField>
+
+<ParamField path="build_once_cmd" type="string">
+  A shell command that runs only on the very first build (or when `SCRIPTISTO_BUILD=full` is set). Use this for one-time setup tasks such as downloading dependencies or generating lock files.
+
+  ```yaml
+  build_once_cmd: go mod tidy
+  ```
+</ParamField>
+
+<ParamField path="target_bin" type="string" default="./script">
+  Path to the compiled binary (relative to the cache directory) that scriptisto executes after a successful build. Defaults to `./script`.
+
+  ```yaml
+  target_bin: ./target/release/script
+  ```
+</ParamField>
+
+<ParamField path="target_interpreter" type="string">
+  If set, scriptisto invokes this interpreter with `target_bin` as its argument instead of executing the binary directly. Useful for languages that produce bytecode rather than native executables.
+
+  ```yaml
+  target_interpreter: node
+  ```
+</ParamField>
+
+<ParamField path="replace_shebang_with" type="string" default="">
+  The string that replaces the first line (the shebang) of the copied source file before the build command runs. Set this for languages like Go where `#!/usr/bin/env scriptisto` would be a syntax error.
+
+  ```yaml
+  replace_shebang_with: //
+  ```
+</ParamField>
+
+<ParamField path="files" type="object[]">
+  A list of additional files to write into the cache directory before building. Each entry has two fields:
+
+  - `path` (string) — destination path relative to the cache directory.
+  - `content` (string) — file content, typically written as a YAML literal block scalar (`|`).
+
+  Use `files` to embed supporting files — such as `Cargo.toml`, `go.mod`, or build system configs — directly in the script.
+
+  ```yaml
+  files:
+    - path: Cargo.toml
+      content: |
+        package = { name = "script", version = "0.1.0", edition = "2018"}
+        [dependencies]
+        clap={version="4", features=["derive"]}
+  ```
+</ParamField>
+
+<ParamField path="docker_build" type="object">
+  When present, scriptisto builds the script inside a Docker container instead of on the host. See the [Docker builds](/writing-scripts/docker-builds) page for a full explanation. The object has three sub-fields:
+
+  - `dockerfile` (string) — Dockerfile content (or a single `FROM` line for simple cases).
+  - `src_mount_dir` (string) — directory inside the container where the source volume is mounted.
+  - `extra_args` (string[]) — additional arguments passed to `docker run` (e.g. for volume mounts).
+
+  ```yaml
+  docker_build:
+    dockerfile: FROM clux/muslrust
+    src_mount_dir: /volume
+    extra_args: [-v, cargo-cache:/root/.cargo/registry]
+  ```
+</ParamField>
+
+<ParamField path="extra_src_paths" type="string[]">
+  Additional file or directory paths that scriptisto monitors for changes. If any file under these paths is newer than the cached binary, a rebuild is triggered — even if the script file itself has not changed. Paths can be absolute or relative to the script's directory. Wildcards are not supported.
+
+  ```yaml
+  extra_src_paths:
+    - dart_multifile_project
+  ```
+</ParamField>
+
+<ParamField path="build_in_script_dir" type="boolean" default="false">
+  When `true`, scriptisto runs `build_cmd` with the script's own directory as the working directory instead of the cache directory. This is useful when the build tool needs to see the original project layout (e.g. when compiling a multi-file project that lives next to the script). Non-Docker builds only.
+
+  ```yaml
+  build_in_script_dir: true
+  ```
+</ParamField>
+
+## Complete examples
+
+<Tabs>
+  <Tab title="Rust">
+```rust
+#!/usr/bin/env scriptisto
+
+// scriptisto-begin
+// script_src: src/main.rs
+// build_cmd: cargo build --release && strip ./target/release/script
+// target_bin: ./target/release/script
+// files:
+//  - path: Cargo.toml
+//    content: |
+//     package = { name = "script", version = "0.1.0", edition = "2018"}
+//     [dependencies]
+//     clap={version="4", features=["derive"]}
+// scriptisto-end
+
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[command(name = "script", about = "A script.")]
+struct Opt {
+    #[arg(short, long)]
+    input: Option<u32>,
+}
+
+fn main() {
+    let opt = Opt::parse();
+    println!("Hello, Rust! Command line options: {:?}", opt);
+}
+```
+  </Tab>
+  <Tab title="Go">
+```go
+#!/usr/bin/env scriptisto
+
+package main
+
+// scriptisto-begin
+// script_src: main.go
+// build_once_cmd: go mod tidy
+// build_cmd: go build -o script
+// replace_shebang_with: //
+// files:
+//  - path: go.mod
+//    content: |
+//      module example.com/a/b
+//      require (
+//          github.com/fatih/color v1.13.0
+//      )
+// scriptisto-end
+
+import "github.com/fatih/color"
+
+func main() {
+	color.Yellow("Hello, Go!")
+}
+```
+  </Tab>
+</Tabs>

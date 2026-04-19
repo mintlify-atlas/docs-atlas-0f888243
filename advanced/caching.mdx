@@ -1,0 +1,104 @@
+---
+title: "How Scriptisto build caching works"
+description: "How Scriptisto's build cache works: mtime invalidation, the scriptisto.metadata sentinel, SCRIPTISTO_BUILD modes, and cache inspect and clean commands."
+---
+
+Scriptisto avoids recompiling scripts on every run by maintaining a per-script cache directory on disk. Each time you run a script, Scriptisto checks whether the script file (and any additional source paths you declare) has changed since the last successful build. If nothing has changed, it skips the build entirely and executes the cached binary with less than 1 ms overhead. If the script has changed, or if you explicitly request a rebuild, Scriptisto re-runs the build command and updates the cache.
+
+## Cache location
+
+Cache directories are stored under the platform's user cache directory, resolved by `dirs::cache_dir()`. On Linux this is typically `~/.cache/`. Scriptisto appends `scriptisto/bin/` followed by the absolute path of the script, producing a unique directory per script file.
+
+For example, a script at `/home/user/scripts/hello.rs` would have its cache at:
+
+```
+~/.cache/scriptisto/bin/home/user/scripts/hello.rs/
+```
+
+This directory contains the compiled binary, any extra source files declared in `files:`, and a `scriptisto.metadata` sentinel file that records when the last successful build completed.
+
+## Cache invalidation: modification time
+
+Scriptisto determines whether to rebuild by comparing file modification times. After a successful build, it writes a `scriptisto.metadata` sentinel file to the cache directory. On subsequent runs it compares the modification time of that sentinel against the script file:
+
+- If `scriptisto.metadata` is **newer** than the script file (and all `extra_src_paths`), the cache is valid and the build is skipped.
+- If the script file is **newer** than `scriptisto.metadata`, Scriptisto rebuilds.
+
+The `scriptisto.metadata` file is empty — it exists only as a timestamp marker. No content hashing is performed on the script source.
+
+## Extra source paths
+
+If your script depends on external files (for example, a shared library source or a data file), you can declare them with `extra_src_paths`. These paths are checked in addition to the script file itself.
+
+```yaml
+# scriptisto-begin
+script_src: script.rs
+build_cmd: rustc script.rs -o ./script
+extra_src_paths:
+  - ../lib
+  - ../config.toml
+# scriptisto-end
+```
+
+When the metadata file is newer than the script, Scriptisto walks each path listed in `extra_src_paths` (recursively for directories) and finds the most recently modified file among them. If any file in those paths is newer than `scriptisto.metadata`, a rebuild is triggered.
+
+Paths in `extra_src_paths` can be absolute or relative. Relative paths are resolved from the directory containing the script file.
+
+## The `SCRIPTISTO_CACHE_DIR` environment variable
+
+At runtime, after the build completes, Scriptisto sets the `SCRIPTISTO_CACHE_DIR` environment variable to the cache directory path before executing the compiled binary. Scripts and the programs they invoke can use this variable to locate build artifacts such as shared libraries that were produced alongside the main binary.
+
+```bash
+# Inside a script, find a shared library placed in the cache dir during build
+LD_LIBRARY_PATH="$SCRIPTISTO_CACHE_DIR:$LD_LIBRARY_PATH" exec "$SCRIPTISTO_CACHE_DIR/script" "$@"
+```
+
+This variable is set by Scriptisto and should not be set manually by the user.
+
+## Build modes
+
+You can override the default caching behavior by setting the `SCRIPTISTO_BUILD` environment variable before running your script.
+
+| Mode | `SCRIPTISTO_BUILD` value | Behavior |
+|------|--------------------------|----------|
+| Default | *(unset)* | Rebuild only if the script file or `extra_src_paths` changed. |
+| Source | `source` | Rebuild the source every time, skipping the modification-time check. |
+| Full | `full` | Full rebuild: re-run `build_once_cmd`, rebuild Docker image (with `--no-cache`), and recompile. |
+
+```bash
+# Force a source rebuild
+SCRIPTISTO_BUILD=source ./script.rs
+
+# Full rebuild including Docker image and build_once_cmd
+SCRIPTISTO_BUILD=full ./script.rs
+```
+
+The `full` mode passes `--no-cache` to `docker build`, ensuring the Docker image is reconstructed from scratch. It also re-runs `build_once_cmd` even if the cache directory already exists.
+
+## Inspecting the cache
+
+Use the `cache info` subcommand to display the cache directory path and, for Docker-based scripts, the associated Docker image and volume names:
+
+```bash
+scriptisto cache info ./script.rs
+```
+
+To retrieve a single item by name (useful in shell scripts):
+
+```bash
+scriptisto cache get cache_path ./script.rs
+```
+
+## Cleaning the cache
+
+The `cache clean` subcommand removes the cache directory and, for Docker-based scripts, removes the Docker image and volume:
+
+```bash
+scriptisto cache clean ./script.rs
+```
+
+After cleaning, the next run performs a full build from scratch.
+
+<Tip>
+Use `build_in_script_dir: true` in your `BuildSpec` when your build tool (for example, `cargo`) must run from the directory containing the script rather than from the cache directory. This only applies to non-Docker builds.
+</Tip>

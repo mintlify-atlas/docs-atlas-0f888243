@@ -1,0 +1,73 @@
+---
+title: "Run a script with scriptisto"
+description: "Run a compiled script with scriptisto. Auto-compiles on first run and caches the binary. Subsequent runs use the cache with under 1 ms overhead."
+---
+
+Running a script is scriptisto's primary usage. When you invoke a script through scriptisto, it reads the build instructions embedded in the script's comments, compiles the source on the first run, caches the resulting binary, and executes it. On every subsequent run the cached binary is used directly, so compilation only happens when necessary.
+
+## Usage
+
+```bash
+scriptisto <script_path> [args...]
+```
+
+The script path must start with `.` or `/`. This distinguishes it from scriptisto's own subcommands.
+
+## Passing arguments to the script
+
+Any arguments after the script path are forwarded verbatim to the compiled binary:
+
+```bash
+./my-script.rs --input 42
+```
+
+scriptisto does not inspect or modify these arguments — it passes them through exactly as provided.
+
+## Typical workflow
+
+<Steps>
+  <Step title="Generate a starter script">
+    ```bash
+    scriptisto new rust | tee ./hello.rs
+    ```
+  </Step>
+  <Step title="Make the script executable">
+    ```bash
+    chmod +x ./hello.rs
+    ```
+  </Step>
+  <Step title="Run the script (first run — compiles and executes)">
+    ```bash
+    ./hello.rs
+    ```
+    scriptisto compiles the script and stores the binary in its cache, then runs it.
+  </Step>
+  <Step title="Run the script again (cached — executes immediately)">
+    ```bash
+    ./hello.rs
+    ```
+    Because the source has not changed, scriptisto runs the cached binary without recompiling.
+  </Step>
+</Steps>
+
+## Environment variables
+
+<Note>
+  Set `SCRIPTISTO_BUILD` to control the build mode when running a script:
+
+  - *(unset)* — only rebuilds if the script has changed (default behavior)
+  - `source` — rebuilds from source every time, skipping the cache
+  - `full` — full rebuild: re-fetches the Docker image and re-runs `build_once_cmd`
+
+  ```bash
+  SCRIPTISTO_BUILD=source ./my-script.rs
+  ```
+</Note>
+
+<Note>
+  Set `SCRIPTISTO_BUILD_LOGS=1` to print build output to the terminal when running a script. This is useful for diagnosing compilation errors without switching to the `build` subcommand.
+
+  ```bash
+  SCRIPTISTO_BUILD_LOGS=1 ./my-script.rs
+  ```
+</Note>

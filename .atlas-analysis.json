@@ -1,0 +1,94 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Scriptisto",
+  "projectDescription": "A language-agnostic shebang interpreter that enables writing single-file scripts in compiled languages by embedding build instructions in comments.",
+  "theme": "aspen",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Writing Scripts",
+            "pages": [
+              "writing-scripts/script-format",
+              "writing-scripts/build-config",
+              "writing-scripts/docker-builds",
+              "writing-scripts/multifile-scripts"
+            ]
+          },
+          {
+            "group": "Templates",
+            "pages": [
+              "templates/overview",
+              "templates/managing-templates"
+            ]
+          },
+          {
+            "group": "Command Reference",
+            "pages": [
+              "commands/run",
+              "commands/build",
+              "commands/new",
+              "commands/cache",
+              "commands/template"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/caching",
+              "advanced/environment-variables",
+              "advanced/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Shebang-based execution for compiled languages (C, C++, Rust, Go, Java, and 25+ more)",
+    "Automatic build caching — only rebuilds when script changes",
+    "Embedded build configuration in comments (YAML between scriptisto-begin/end markers)",
+    "Docker-based builds without requiring local compilers",
+    "Sub-millisecond overhead when using cached builds",
+    "30+ built-in language templates",
+    "Custom template management (import, edit, remove)",
+    "Multi-file script support via embedded file definitions"
+  ],
+  "publicApiSurface": [
+    "scriptisto <script> [args...]",
+    "scriptisto new [template_name]",
+    "scriptisto build <script> [--build-mode default|source|full]",
+    "scriptisto cache info <file>",
+    "scriptisto cache clean <file>",
+    "scriptisto cache get <name> <file>",
+    "scriptisto template ls",
+    "scriptisto template import <file>",
+    "scriptisto template edit <template_name>",
+    "scriptisto template rm <template_name>",
+    "BuildSpec.script_src",
+    "BuildSpec.build_cmd",
+    "BuildSpec.build_once_cmd",
+    "BuildSpec.target_bin",
+    "BuildSpec.target_interpreter",
+    "BuildSpec.replace_shebang_with",
+    "BuildSpec.files",
+    "BuildSpec.docker_build",
+    "BuildSpec.extra_src_paths",
+    "BuildSpec.build_in_script_dir",
+    "SCRIPTISTO_BUILD env var (default|source|full)",
+    "SCRIPTISTO_BUILD_LOGS env var"
+  ]
+}

@@ -1,0 +1,122 @@
+---
+title: "Multi-file scripts with Scriptisto"
+description: "Embed Cargo.toml, go.mod, and other supporting files in a single scriptisto script using the files array. Use extra_src_paths to watch external directories."
+---
+
+Many build systems require more than one file to compile a program. A Rust project needs a `Cargo.toml`, a Go module needs a `go.mod`, and a Java project needs a Gradle build file. Scriptisto handles this through two mechanisms: the `files` array, which lets you embed additional files directly in your script, and `extra_src_paths`, which tells scriptisto to watch external directories for changes.
+
+## Embedding files with the files array
+
+The `files` field in `BuildSpec` is a list of objects, each with a `path` and a `content`. Before running `build_cmd`, scriptisto writes every entry to the cache directory. This means your entire build environment — source files, manifests, and config — can live in a single executable script file.
+
+Content is typically written using YAML's literal block scalar syntax (`|`), which preserves newlines exactly as written:
+
+```yaml
+files:
+  - path: Cargo.toml
+    content: |
+      package = { name = "script", version = "0.1.0", edition = "2018"}
+      [dependencies]
+      clap={version="4", features=["derive"]}
+```
+
+<Tip>
+For non-Docker builds, Scriptisto sets three environment variables that your `build_cmd` can use: `SCRIPTISTO_CACHE_DIR` (the cache directory), `SCRIPTISTO_SOURCE_DIR` (the directory containing the script file), and `SCRIPTISTO_SOURCE` (the full path to the script file). `SCRIPTISTO_CACHE_DIR` is also set at runtime so the compiled binary can locate build artifacts.
+</Tip>
+
+## Rust example
+
+The Rust template embeds `Cargo.toml` directly. Cargo reads the manifest from the cache directory alongside `src/main.rs`, so `cargo build` works without any changes to the host file system:
+
+```rust
+#!/usr/bin/env scriptisto
+
+// scriptisto-begin
+// script_src: src/main.rs
+// build_cmd: cargo build --release && strip ./target/release/script
+// target_bin: ./target/release/script
+// files:
+//  - path: Cargo.toml
+//    content: |
+//     package = { name = "script", version = "0.1.0", edition = "2018"}
+//     [dependencies]
+//     clap={version="4", features=["derive"]}
+// scriptisto-end
+
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[command(name = "script", about = "A script.")]
+struct Opt {
+    /// Example input
+    #[arg(short, long)]
+    input: Option<u32>,
+}
+
+fn main() {
+    let opt = Opt::parse();
+    println!("Hello, Rust! Command line options: {:?}", opt);
+}
+```
+
+## Go example
+
+Go requires a `go.mod` file and a populated module cache. The Go template combines `files` (to embed `go.mod`) with `build_once_cmd` (to run `go mod tidy` on the first build, which downloads dependencies and writes `go.sum`):
+
+```go
+#!/usr/bin/env scriptisto
+
+package main
+
+// scriptisto-begin
+// script_src: main.go
+// build_once_cmd: go mod tidy
+// build_cmd: go build -o script
+// replace_shebang_with: //
+// files:
+//  - path: go.mod
+//    content: |
+//      module example.com/a/b
+//      require (
+//          github.com/fatih/color v1.13.0
+//      )
+// scriptisto-end
+
+import "github.com/fatih/color"
+
+func main() {
+	color.Yellow("Hello, Go!")
+}
+```
+
+`build_once_cmd` runs only once per script (on the first build or when `SCRIPTISTO_BUILD=full` is used), making it the right place for dependency fetching that would be slow on every run.
+
+## Watching external directories with extra_src_paths
+
+For larger projects where the source files cannot all be embedded in a single script, `extra_src_paths` lets you reference directories or files on the filesystem. Scriptisto checks the modification times of everything under those paths and triggers a rebuild whenever any file is newer than the cached binary.
+
+The Dart multifile template demonstrates this pattern — the script delegates to a full Dart project directory sitting next to the script file:
+
+```
+#!/usr/bin/env scriptisto
+# This template is meant to compile whole Dart projects instead of a single file
+#
+# scriptisto-begin
+# script_src: dart_multifile_project/main.dart
+# build_in_script_dir: true
+# build_cmd: set -eu && dart compile exe "dart_multifile_project/main.dart" -o "${SCRIPTISTO_CACHE_DIR}/my-dart-program"
+# target_bin: my-dart-program
+# extra_src_paths:
+#   - dart_multifile_project
+# scriptisto-end
+```
+
+Key points from this template:
+
+- `build_in_script_dir: true` runs `build_cmd` from the script's own directory so the `dart_multifile_project/` relative path resolves correctly.
+- `extra_src_paths` lists `dart_multifile_project`, so any change to any file inside that directory triggers a rebuild.
+- `${SCRIPTISTO_CACHE_DIR}` is used in `build_cmd` to write the compiled binary directly into the cache directory, where `target_bin: my-dart-program` will find it.
+
+<Note>
+`extra_src_paths` is only used for non-Docker builds. Wildcards are not supported — provide a directory path to watch all files within it recursively, or a specific file path for a single file.
+</Note>

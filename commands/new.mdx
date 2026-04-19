@@ -1,0 +1,85 @@
+---
+title: "scriptisto new — generate scripts from templates"
+description: "Generate a starter script for any language with scriptisto new. Run without arguments to list all templates, or pass a template name to print it to stdout."
+---
+
+`scriptisto new` helps you get started quickly by generating a complete, runnable starter script for a given language. When called without arguments it lists all available built-in and custom templates. When called with a template name it prints the corresponding script to stdout, ready to be piped to a file.
+
+## Usage
+
+List all available templates:
+
+```bash
+scriptisto new
+```
+
+Print a template to stdout:
+
+```bash
+scriptisto new <template_name>
+```
+
+Typical usage — pipe to `tee` to save and preview simultaneously:
+
+```bash
+scriptisto new rust | tee script.rs
+```
+
+## Example: listing templates
+
+Running `scriptisto new` without arguments prints a usage hint followed by a table of all available templates:
+
+```bash
+$ scriptisto new
+Usage:
+$ scriptisto new <template> | tee ./new-script
+Available templates in the table below:
++------------------+--------+-----------+
+| Template Name    | Custom | Extension |
++==================+========+===========+
+| c                |        | .c        |
+| chicken          |        | .scm      |
+| cobol            |        | .cob      |
+| cpp              |        | .cc       |
+| crystal          |        | .cr       |
+| csharp           |        | .cs       |
+| dart             |        | .dart     |
+| dart_multifile   |        | .dart     |
+| deno             |        | .ts       |
+| docker           |        |           |
+| docker-c         |        | .c        |
+| docker-ocaml     |        | .ml       |
+| docker-reason    |        | .re       |
+| docker-rust      |        | .rs       |
+| elixir           |        | .ex       |
+| fortran          |        | .f90      |
+| go               |        | .go       |
+| haskell          |        | .hs       |
+| java             |        | .java     |
+| node             |        | .js       |
+| ocaml            |        | .ml       |
+| pascal           |        | .pp       |
+| python-mypy      |        | .py       |
+| python-pip       |        | .py       |
+| racket           |        | .rkt      |
+| reasonml         |        | .re       |
+| rust             |        | .rs       |
+| sbcl             |        | .lisp     |
+| v                |        | .v        |
+| zig              |        | .zig      |
++------------------+--------+-----------+
+```
+
+The **Custom** column is marked `yes` for templates you have imported or edited yourself. The **Extension** column shows the file extension associated with the template.
+
+<Tip>
+  Pipe the output through `tee` so you can see the generated script in the terminal **and** save it to a file at the same time:
+
+  ```bash
+  scriptisto new rust | tee ./my-script.rs
+  chmod +x ./my-script.rs
+  ./my-script.rs
+  ```
+</Tip>
+
+For a complete list of built-in templates and what each one contains, see [Templates overview](/templates/overview).

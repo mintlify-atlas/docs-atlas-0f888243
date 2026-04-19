@@ -1,0 +1,63 @@
+---
+title: "scriptisto build — compile without running"
+description: "Compile a scriptisto script without running it. Use --build-mode source or full to force rebuilds. Useful for CI pipelines and pre-warming the binary cache."
+---
+
+Use `scriptisto build` when you want to compile a script and verify it succeeds without executing it. This is useful in CI pipelines, during development when you want to catch compilation errors early, or when you want to pre-warm the cache before distributing a script.
+
+## Usage
+
+```bash
+scriptisto build <script_src> [--build-mode <mode>]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<script_src>` | Path to the script file to build. |
+| `-b`, `--build-mode <mode>` | Controls how aggressively scriptisto rebuilds. See below. |
+
+## Build modes
+
+The `--build-mode` / `-b` flag accepts three values:
+
+| Value | Behavior |
+| --- | --- |
+| *(unset)* | Only builds if the script source has changed since the last build. |
+| `source` | Rebuilds from source every time, bypassing the compiled cache. |
+| `full` | Full rebuild — re-fetches the Docker image and re-runs `build_once_cmd` in addition to recompiling. |
+
+### Examples
+
+Build only if the script has changed (default):
+
+```bash
+scriptisto build ./my-script.rs
+```
+
+Force a rebuild from source on every invocation:
+
+```bash
+scriptisto build --build-mode source ./my-script.rs
+```
+
+Full rebuild including Docker image refresh and `build_once_cmd`:
+
+```bash
+scriptisto build --build-mode full ./my-script.rs
+```
+
+## Example build output
+
+```bash
+$ scriptisto build ./hello.rs
+   Compiling hello v0.1.0 (/home/user/.cache/scriptisto/...)
+    Finished release [optimized] target(s) in 2.45s
+```
+
+<Tip>
+  To see build output while running a script normally (without switching to the `build` subcommand), set the `SCRIPTISTO_BUILD_LOGS` environment variable:
+
+  ```bash
+  SCRIPTISTO_BUILD_LOGS=1 ./hello.rs
+  ```
+</Tip>
